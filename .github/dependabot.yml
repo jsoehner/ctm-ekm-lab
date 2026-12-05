@@ -1,21 +1,5 @@
 version: 2
 updates:
-- package-ecosystem: github-actions
-  directory: /
-  schedule:
-    interval: daily
-  open-pull-requests-limit: 10
-  assignees:
-  - jsoehner
-  commit-message:
-    prefix: ci(deps)
-  groups:
-    gha-minor-and-patch:
-      patterns:
-      - '*'
-      update-types:
-      - minor
-      - patch
 - package-ecosystem: docker-compose
   directory: /
   schedule:
