@@ -1,0 +1,23 @@
+name: JSI Build & Functional Verification
+
+on:
+  schedule:
+    - cron: '30 5 * * 0' # Weekly off-peak (03:00-07:29 UTC = 10pm-3:30am EST / 11pm-3:30am EDT)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  verify:
+    uses: jsoehner/jsi-build-verify/.github/workflows/jsi-build-verify.yml@ce3a27cf355262f209bb6d8f20a50a94be1745f9 # v1.0.5
+    with:
+      workflow_ref: ce3a27cf355262f209bb6d8f20a50a94be1745f9
+      commit_mode: auto
+      fail_on_error: true
+      comment_on_pr: false
+    secrets:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      OSS_MTLS_CLIENT_CERT: ${{ secrets.OSS_MTLS_CLIENT_CERT }}
+      OSS_MTLS_CLIENT_KEY: ${{ secrets.OSS_MTLS_CLIENT_KEY }}

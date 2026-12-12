@@ -20,8 +20,9 @@ services:
 
   ekm-proxy:
     image: python:3.15-slim
-    command: sh -c "pip install flask requests pyjwt cryptography gunicorn && gunicorn -b 0.0.0.0:5000 --chdir /app proxy:app"
+    command: sh -c "pip install --no-cache-dir -r /requirements.txt && gunicorn -b 0.0.0.0:5000 --chdir /app proxy:app"
     volumes:
+      - ./requirements.txt:/requirements.txt:ro
       - ./vault-oidc-proxy:/app:ro
       - ./certs:/certs:ro
     ports: ["5050:5000"]

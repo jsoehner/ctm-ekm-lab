@@ -1,0 +1,40 @@
+name: CTM EKM Lab Build & Crypto Policy Tests
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ekm-lab-tests:
+    name: PKI, TLS 1.3 mTLS, PQC & Proxy Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Verify shell script syntax
+        run: |
+          bash -n scripts/generate_mtls_certs.sh
+          bash -n scripts/generate_vault_oidc_certs.sh
+          bash -n scripts/bootstrap_cm_ce.sh
+
+      - name: Run comprehensive CTM EKM Lab test suite
+        run: python3 -m unittest discover -s tests -p 'test_*.py' -v

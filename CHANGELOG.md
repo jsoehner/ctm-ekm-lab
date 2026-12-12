@@ -5,6 +5,22 @@ All notable changes to `ctm-ekm-lab` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.0.0] - 2026-12-12
+
+### Breaking Changes & Security Policy
+- **ECDSA-P256 Deprecation & `>=384-Bit` ECC Floor (`ADR-003`):** Disallowed all elliptic curves below 384 bits (`P-256`/`secp256r1`/`prime256v1`/`nistP256`, `secp256k1`, `P-224`, `P-192`), `ES256` JWTs, `RSA<3072`, and `AES<256` across `mock-cm-ce/server.py`, `vault-oidc-proxy/proxy.py`, `scripts/generate_mtls_certs.sh`, and `scripts/generate_vault_oidc_certs.sh`.
+- **Strict TLS 1.3 Enforcement:** Enforced `ssl.TLSVersion.TLSv1_3` minimum on `mock-cm-ce/server.py`.
+- **Pinned Python Dependencies (`requirements.txt`):** Upgraded to `cryptography>=51.0.1` (OpenSSL 3.5+/4.0 native PQC) and pinned Flask/PyJWT/Requests/Gunicorn in Docker Compose.
+
+### Added
+- **Native PQC EKM Endpoints (`mock-cm-ce/server.py`):** Added FIPS 203 (`ML-KEM-768` encapsulate/decapsulate) and FIPS 204 (`ML-DSA-65` sign/verify with domain-separation `context`) REST endpoints alongside existing AES-256 KEK APIs.
+- **PQC / `>=384-Bit` PKI Script Modes:** Upgraded `generate_mtls_certs.sh` and `generate_vault_oidc_certs.sh` (eliminating `RSA-2048`) to support `rsa4096` (`SHA-384`), `p384`, and `mldsa65` (with automatic `rsa4096` fallback).
+- **Comprehensive Build & Deploy Tests & CI:** Added `tests/test_ctm_ekm_lab.py`, `.github/workflows/ci-tests.yml`, and SHA-pinned `.github/workflows/verify.yml` (`jsoehner/jsi-build-verify@v1.0.5`, `commit_mode: auto`).
+- **ADR-003, Before-vs-After Comparison & FAQ:** Added `ADRs/003-pqc-mtls-ecdsa-p256-deprecation-and-ci-verification.md`, `docs/FAQ.md`, and updated `README.md`.
+
+### Fixed
+- **Duplicate `@app.after_request` Decorator (`vault-oidc-proxy/proxy.py`):** Removed duplicate security-header hook and replaced deprecated `datetime.utcnow()` with `datetime.now(timezone.utc)`.
+
 ## [2.0.0] - 2026-11-20
 
 ### Architecture & Major Changes

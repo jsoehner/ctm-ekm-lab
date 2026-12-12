@@ -21,9 +21,13 @@ import logging
 import os
 import time
 from collections import defaultdict
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional, Dict, Any, Tuple
 from jwt import PyJWKClient
+
+# Disallow ECDSA P-256 (ES256), unsigned ('none'), and symmetric HMAC JWTs for OIDC identity
+DISALLOWED_JWT_ALGORITHMS = {"ES256", "none", "HS256", "HS384", "HS512"}
+ALLOWED_JWT_ALGORITHMS = ["ES384", "ES512", "PS384", "RS384", "RS256"]
 
 # Only disable warnings if explicitly requested in non-production environments
 if os.environ.get("DISABLE_TLS_WARNINGS", "false").lower() == "true":
@@ -84,22 +88,32 @@ class JWKSClient:
             Tuple of (is_valid: bool, token_data: dict or error_message: str)
         """
         try:
+            header = jwt.get_unverified_header(token)
+            alg = str(header.get("alg", ""))
+            if alg in DISALLOWED_JWT_ALGORITHMS or alg not in ALLOWED_JWT_ALGORITHMS:
+                msg = (
+                    f"Disallowed JWT algorithm '{alg}': ES256 (ECDSA P-256) and weak/unsigned "
+                    f"JWT algorithms are prohibited (use ES384, ES512, PS384, RS384, or ML-DSA)."
+                )
+                logger.warning(msg)
+                return False, msg
+
             signing_key = self.get_signing_key_from_jwt(token)
-            
+
             # Load secure defaults from environment variables
             jwt_audience = os.environ.get("JWT_AUDIENCE")
             jwt_issuer = os.environ.get("JWT_ISSUER")
-            
+
             decode_opts = options or {}
             if not jwt_audience:
                 decode_opts.setdefault("verify_aud", False)
             if not jwt_issuer:
                 decode_opts.setdefault("verify_iss", False)
-                
+
             data = jwt.decode(
                 token,
                 signing_key.key,
-                algorithms=["RS256"],
+                algorithms=ALLOWED_JWT_ALGORITHMS,
                 audience=jwt_audience,
                 issuer=jwt_issuer,
                 options=decode_opts
@@ -333,7 +347,7 @@ def health_check():
         
         health_data = {
             "status": "healthy",
-            "timestamp": datetime.utcnow().isoformat(),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
             "vault_connection": vault_status
         }
         
@@ -349,12 +363,11 @@ def health_check():
 def get_stats():
     """Statistics endpoint showing server info."""
     stats = {
-        "proxy_version": "1.0.0",
-        "python_version": requests.__version__,
-        "flask_version": "unknown",  # Would need import flask.__version__
+        "proxy_version": "3.0.0",
+        "allowed_jwt_algorithms": ALLOWED_JWT_ALGORITHMS,
+        "disallowed_jwt_algorithms": sorted(DISALLOWED_JWT_ALGORITHMS),
         "vault_url": VAULT_BASE_URL,
         "keycloak_jwks_url": JWKS_URL,
-        "uptime_hint": "Check process start time in OS"
     }
     
     logger.info(f"STATS - {json.dumps(stats, indent=2)}")
@@ -375,13 +388,6 @@ def method_not_allowed(error):
     return jsonify({"error": "Method not allowed"}), 405
 
 
-@app.after_request
-def add_security_headers(response):
-    response.headers['Content-Security-Policy'] = "default-src 'self'"
-    response.headers['X-Content-Type-Options'] = 'nosniff'
-    response.headers['X-Frame-Options'] = 'DENY'
-    response.headers['X-XSS-Protection'] = '1; mode=block'
-    response.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
 @app.after_request
 def add_security_headers(response):
     response.headers['Content-Security-Policy'] = "default-src 'self'"
